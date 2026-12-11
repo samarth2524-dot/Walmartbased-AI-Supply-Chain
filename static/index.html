@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>NEXUS AI</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#060b1f;--p:rgba(20,32,70,.6);--b:rgba(90,140,255,.25);--t:#e6ecff;--m:#8a97c4;--c:#22d3ee;--v:#a855f7;--g:#34d399;--y:#fbbf24;--r:#f87171}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 80% -10%,#13286b66,transparent),var(--bg);color:var(--t);font:13px system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--b)}
+.logo{font-weight:800;letter-spacing:2px;font-size:17px;background:linear-gradient(90deg,var(--c),var(--v));-webkit-background-clip:text;color:transparent;margin-right:6px}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav button{background:none;border:0;color:var(--m);padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit}nav button.on{background:#3b82f633;color:#fff}
+select,input,.k{background:#0d1838;color:var(--t);border:1px solid var(--b);border-radius:8px;padding:6px 9px;font:inherit;cursor:pointer}.k.on{background:#3b82f6}input[type=range]{width:100%;padding:0}
+.live{margin-left:auto;color:var(--g)}.live:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g);margin-right:6px;animation:p 1.2s infinite}@keyframes p{50%{opacity:.2}}
+.v{display:none;padding:0 12px 12px}.v.on{display:grid;gap:12px;grid-template-columns:repeat(12,1fr)}
+.p{background:var(--p);border:1px solid var(--b);border-radius:14px;padding:12px;min-width:0;backdrop-filter:blur(8px)}.p h3{margin:0 0 8px;font-size:11px;letter-spacing:1.5px;color:var(--m);text-transform:uppercase}
+.a{grid-column:span 8}.b{grid-column:span 4}.f{grid-column:span 12}.h{grid-column:span 6}@media(max-width:900px){.a,.b,.h{grid-column:span 12}}
+#map{height:460px;border-radius:10px}.leaflet-tile{filter:invert(1) hue-rotate(200deg) brightness(.8) saturate(.6)}
+.kp{display:flex;gap:24px;flex-wrap:wrap}.kp div{color:var(--m);font-size:11px}.kp b{display:block;font-size:19px;color:var(--t)}
+.row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #ffffff12;font-size:12px}.row span:first-child{flex:1}
+.bar{width:70px;height:6px;background:#ffffff18;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:5px 6px;text-align:right;border-bottom:1px solid #ffffff12}th:first-child,td:first-child{text-align:left}th{color:var(--m);font-weight:600;position:sticky;top:0;background:#0f1a3d}
+canvas{width:100%;display:block}.truck{font-size:18px;filter:drop-shadow(0 0 6px #22d3ee)}.note{color:var(--m);font-size:11px;margin-top:6px}.sc{max-height:440px;overflow:auto}
+.hm{display:grid;grid-template-columns:110px repeat(3,1fr);gap:4px}.hm div{padding:12px 4px;border-radius:6px;text-align:center;font-weight:600;color:#001}.hm .l{background:none;color:var(--t);text-align:left;font-weight:400}.hm .hd{background:none;color:var(--m);padding:2px}
+.sg button{margin-right:4px}.big{font-size:22px;font-weight:700}
+</style></head><body>
+<header><span class="logo">NEXUS AI</span><nav id="nav"></nav>
+<select id="sc" onchange="ctl({scenario:this.value})"><option value="normal">Normal operations</option><option value="festival">Festival demand surge</option><option value="storm">Extreme weather</option><option value="traffic">Traffic congestion</option><option value="supplier_failure">Supplier failure</option><option value="dc_shutdown">DC-South shutdown</option><option value="fuel_spike">Fuel price spike</option></select>
+<span id="sp"></span><button class="k" id="pa" onclick="ctl({paused:!S.paused})">Pause</button><button class="k" onclick="ctl({reset:true})">Reset</button><button class="k" id="ai" onclick="ctl({ai:!S.ai})">AI replenishment</button><button class="k" onclick="document.documentElement.requestFullscreen()">⛶</button><span class="live" id="clk">connecting…</span></header>
+<div class="p" style="margin:12px"><div class="kp" id="kp"></div></div>
+
+<section class="v on" id="v0"><div class="p a"><h3>Live delivery map · ● stores (dashed = simulated store) · 🏭 warehouses · 📦 suppliers · 🚚 trucks</h3><div id="map"></div></div>
+<div class="p b"><h3>Shipments (ETA and delay risk re-predicted every tick)</h3><div id="sh"></div></div>
+<div class="p h"><h3>Revenue vs lost sales (cumulative)</h3><canvas id="c1" height="170"></canvas></div><div class="p h"><h3>Activity feed</h3><div id="fd"></div></div></section>
+
+<section class="v" id="v1"><div class="p a"><h3>Daily revenue by region</h3><canvas id="c5" height="230"></canvas></div>
+<div class="p b"><h3>Revenue by region</h3><canvas id="d1" height="120"></canvas><h3 style="margin-top:8px">Revenue by category</h3><canvas id="d2" height="110"></canvas><div class="note">Category split uses a fixed FOODS/HOUSEHOLD/HOBBIES mix per store (simulated).</div></div>
+<div class="p h"><h3>Store ranking by profit (revenue × 22% margin − transport)</h3><canvas id="c6" height="520"></canvas></div>
+<div class="p h"><h3>All stores</h3><input id="q" placeholder="Search store, state or region…" oninput="draw()" style="width:100%;margin-bottom:6px"><div class="sc" id="tb"></div></div></section>
+
+<section class="v" id="v2"><div class="p h"><h3>Warehouse fill (% of capacity)</h3><canvas id="c7" height="190"></canvas></div>
+<div class="p h"><h3>Stock by category (red = low, green = healthy)</h3><div class="hm" id="hm"></div></div>
+<div class="p h"><h3>Warehouse operations</h3><div id="wh"></div></div>
+<div class="p h"><h3>Suppliers (random outages; reliability is a simulated input)</h3><div id="su"></div></div></section>
+
+<section class="v" id="v3"><div class="p f"><div class="sg" id="sg"></div></div>
+<div class="p a"><h3>Market demand: last 56 days + next 28 days with interval</h3><canvas id="c8" height="270"></canvas><div class="note" id="mm"></div></div>
+<div class="p b"><h3>Outlook</h3><div id="ol"></div><h3 style="margin-top:10px">Model backtest (true 28-day holdout)</h3><div id="mb"></div></div>
+<div class="p h"><h3>Day-of-week demand index</h3><canvas id="c9" height="190"></canvas></div>
+<div class="p h"><h3>Price what-if (uses estimated elasticity)</h3><div id="wi0"></div><input type="range" id="pr" min="-30" max="30" value="0" oninput="draw()"><div id="wi" style="margin-top:8px"></div><div class="note" id="en"></div></div></section>
+
+<section class="v" id="v4"><div class="p a"><h3>Actual vs predicted total daily demand (held-out last 28 days, 90% band)</h3><canvas id="c2" height="250"></canvas></div>
+<div class="p b"><h3>Demand models, test set</h3><div id="mt"></div></div>
+<div class="p h"><h3>Permutation feature importance</h3><canvas id="c3" height="230"></canvas></div><div class="p h"><h3>Next-day forecast by store (M5 stores, feeds reorder logic)</h3><canvas id="c4" height="230"></canvas></div>
+<div class="p h"><h3>ETA models (hours)</h3><div id="eta"></div></div><div class="p h"><h3>Delay classifiers</h3><div id="dl"></div></div>
+<div class="p f"><h3>Data &amp; training</h3><div id="info"></div><button class="k" id="rt" onclick="retrain()">Retrain all models</button> <span class="note">1–5 min; the simulation keeps running.</span></div></section>
+<script>
+const $=i=>document.getElementById(i);let S={},M={},MK={},cur=0,ser='ALL';const RC={West:'#22d3ee',South:'#a855f7',Central:'#3b82f6',East:'#34d399'};
+['Live Operations','Sales Performance','Warehouses & Suppliers','Market Predictor','AI Models'].forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{cur=i;document.querySelectorAll('.v').forEach((v,j)=>v.classList.toggle('on',i==j));[...$('nav').children].forEach((x,j)=>x.classList.toggle('on',i==j));if(i==0)map.invalidateSize();draw()};$('nav').appendChild(b)});$('nav').children[0].classList.add('on');
+[1,5,10,50].forEach(v=>{const b=document.createElement('button');b.className='k';b.textContent=v+'×';b.dataset.v=v;b.onclick=()=>ctl({speed:v});$('sp').appendChild(b)});
+const ctl=b=>fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+const map=L.map('map').setView([38.5,-96],4),mk={},tr={};L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map);
+const col=h=>h>.5?'#34d399':h>.25?'#fbbf24':'#f87171',f$=v=>'$'+Math.round(v).toLocaleString(),pc=v=>(v>=0?'+':'')+(v*100).toFixed(1)+'%';
+function upd(s){S=s;$('clk').textContent=s.clock+' · '+s.weather+' · traffic '+s.traffic;$('pa').textContent=s.paused?'Resume':'Pause';$('ai').classList.toggle('on',s.ai);$('ai').textContent='AI replenishment: '+(s.ai?'ON':'OFF');$('sc').value=s.scenario;[...$('sp').children].forEach(b=>b.classList.toggle('on',+b.dataset.v==s.speed));
+const k=s.kpi;$('kp').innerHTML=`<div>Revenue<b>${f$(k.revenue)}</b></div><div>Est. profit<b style="color:var(--g)">${f$(k.profit)}</b></div><div>Fill rate<b>${k.fill}%</b></div><div>Lost sales<b style="color:var(--r)">${f$(k.lost)}</b></div><div>Transport<b>${f$(k.cost)}</b></div><div>Warehouse+holding<b>${f$(k.hold)}</b></div><div>Active trucks<b>${k.active}</b></div><div>On-time<b>${k.on_time_pct}%</b></div>`;
+s.stores.forEach(x=>{if(!mk[x.id])mk[x.id]=L.circleMarker([x.lat,x.lon],{radius:8,weight:2,dashArray:x.sim?'3 3':null}).addTo(map);mk[x.id].setStyle({color:col(x.health),fillColor:col(x.health),fillOpacity:.6}).bindTooltip(`${x.name} (${x.id})${x.sim?' · simulated':''}<br>stock ${x.inv}/${x.cap} · fill ${x.fill}%`)});
+s.dcs.forEach(d=>{if(!mk[d.name])mk[d.name]=L.marker([d.lat,d.lon],{icon:L.divIcon({html:'🏭',className:'truck'})}).addTo(map);mk[d.name].bindTooltip(`${d.name}: ${Math.round(d.stock*100)}% full · ${d.cover_days} days cover`)});
+s.sups.forEach(d=>{if(!mk[d.name])mk[d.name]=L.marker([d.lat,d.lon],{icon:L.divIcon({html:'📦',className:'truck'})}).addTo(map);mk[d.name].bindTooltip(`${d.name}: ${d.down?'OUTAGE':'ok'}`)});
+const ids=new Set(s.trucks.map(t=>t.id));for(const i in tr)if(!ids.has(i)){map.removeLayer(tr[i]);delete tr[i]}
+s.trucks.forEach(t=>{const ll=[t.lat,t.lon];if(!tr[t.id])tr[t.id]=L.marker(ll,{icon:L.divIcon({html:'🚚',className:'truck'})}).addTo(map);tr[t.id].setLatLng(ll).bindTooltip(`${t.id} → ${t.store}<br>ETA ${t.eta_h} h · delay risk ${Math.round(t.delay_prob*100)}%`)});
+$('sh').innerHTML=s.trucks.slice(0,11).map(t=>`<div class="row"><span>${t.id}<br><small style="color:var(--m)">${t.dc} → ${t.store}</small></span><span>${t.eta_h}h<br><small style="color:${t.delay_prob>.5?'var(--y)':'var(--m)'}">${Math.round(t.delay_prob*100)}% risk</small></span><div class="bar"><i style="width:${t.p*100}%;background:linear-gradient(90deg,#3b82f6,#22d3ee)"></i></div></div>`).join('')||'<div class="note">No active shipments yet…</div>';
+$('fd').innerHTML=s.feed.map(f=>`<div class="row"><span>${f[1]}</span><small style="color:var(--m)">${f[0]}h</small></div>`).join('');draw()}
+function cv(id){const c=$(id),d=devicePixelRatio||1,h=+(c.dataset.h||c.getAttribute('height'));c.dataset.h=h;c.style.height=h+'px';const r=c.getBoundingClientRect();c.width=r.width*d;c.height=h*d;const x=c.getContext('2d');x.scale(d,d);x.font='11px system-ui';return[x,r.width,h]}
+function line(id,ser){const[x,w,h]=cv(id),all=ser.flatMap(s=>s.d.concat(s.hi||[],s.lo||[]));if(!all.length)return;const mn=Math.min(...all),mx=Math.max(...all),n=Math.max(...ser.map(s=>s.d.length+(s.o||0))),P=(i,v)=>[48+i*(w-56)/Math.max(n-1,1),h-24-(v-mn)/(mx-mn||1)*(h-40)];
+x.fillStyle='#8a97c4';x.strokeStyle='#ffffff14';for(let i=0;i<4;i++){const y=10+i*(h-34)/3;x.beginPath();x.moveTo(48,y);x.lineTo(w,y);x.stroke();x.fillText(Math.round(mx-(mx-mn)*i/3).toLocaleString(),0,y+3)}
+ser.forEach(s=>{const o=s.o||0;if(s.hi){x.fillStyle='#a855f733';x.beginPath();s.hi.forEach((v,i)=>x[i?'lineTo':'moveTo'](...P(i+o,v)));for(let i=s.lo.length-1;i>=0;i--)x.lineTo(...P(i+o,s.lo[i]));x.fill()}x.beginPath();s.d.forEach((v,i)=>x[i?'lineTo':'moveTo'](...P(i+o,v)));x.strokeStyle=s.c;x.lineWidth=2;x.stroke()});
+let lx=50;ser.forEach(s=>{if(s.n){x.fillStyle=s.c;x.fillText('● '+s.n,lx,h-4);lx+=x.measureText('● '+s.n).width+14}})}
+function bars(id,lab,val,c,fmt,mx0){const[x,w,h]=cv(id),mx=mx0||Math.max(...val,1e-9),bh=h/Math.max(val.length,1);lab.forEach((l,i)=>{x.fillStyle='#8a97c4';x.fillText(l,0,i*bh+bh*.65);const bw=Math.max((w-190)*val[i]/mx,1);x.fillStyle=Array.isArray(c)?c[i]:c;x.fillRect(120,i*bh+3,bw,bh-7);x.fillStyle='#e6ecff';x.fillText(fmt?fmt(val[i]):val[i].toFixed(2),124+bw,i*bh+bh*.65)})}
+function donut(id,lab,val,cols){const[x,w,h]=cv(id),r=h/2-6,cx=r+8,T=val.reduce((a,b)=>a+b,0)||1;let a=-Math.PI/2;val.forEach((v,i)=>{const e=a+v/T*6.2832;x.beginPath();x.arc(cx,h/2,r,a,e);x.arc(cx,h/2,r*.6,e,a,true);x.fillStyle=cols[i];x.fill();a=e;x.fillText('● '+lab[i]+'  '+f$(v)+' ('+Math.round(100*v/T)+'%)',cx*2+10,h/2-lab.length*8+i*18+10)})}
+const tbl=(rows,cols)=>'<table><tr><th>Model</th>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+rows.map((r,i)=>'<tr style="'+(i==0?'color:var(--c)':'')+'"><td>'+r.model+'</td>'+cols.map(c=>'<td>'+(+r[c]).toFixed(3)+'</td>').join('')+'</tr>').join('')+'</table>';
+function draw(){if(!S.stores)return;
+if(cur==0)line('c1',[{d:S.series.map(r=>r[1]),c:'#22d3ee',n:'Revenue'},{d:S.series.map(r=>r[2]),c:'#f87171',n:'Lost sales'}]);
+if(cur==1){const P=S.perf,d=P.daily;line('c5',d.length>1?Object.keys(RC).map(r=>({d:d.map(x=>x[r]),c:RC[r],n:r})):[{d:[0,0],c:'#22d3ee'}]);
+const rg=Object.keys(RC);donut('d1',rg,rg.map(r=>P.regions[r].rev),rg.map(r=>RC[r]));donut('d2',P.cat_names,P.cats,['#22d3ee','#a855f7','#fbbf24']);
+const st=[...S.stores].sort((a,b)=>b.profit-a.profit);bars('c6',st.map(s=>s.name),st.map(s=>Math.max(s.profit,0)),st.map((s,i)=>i<3?'#34d399':i>=st.length-3?'#f87171':'#3b82f6'),v=>f$(v));
+const q=$('q').value.toLowerCase();$('tb').innerHTML='<table><tr><th>Store</th><th>Region</th><th>Revenue</th><th>Fill</th><th>Profit</th><th>Stock</th></tr>'+st.filter(s=>(s.name+s.id+s.region).toLowerCase().includes(q)).map(s=>`<tr><td>${s.name}${s.sim?' <small style="color:var(--m)">sim</small>':''}</td><td style="color:${RC[s.region]}">${s.region}</td><td>${f$(s.rev)}</td><td>${s.fill}%</td><td>${f$(s.profit)}</td><td style="color:${col(s.health)}">${Math.round(s.health*100)}%</td></tr>`).join('')+'</table>'}
+if(cur==2){bars('c7',S.dcs.map(d=>d.name),S.dcs.map(d=>d.stock*100),S.dcs.map(d=>col(d.stock)),v=>v.toFixed(0)+'%',100);
+$('hm').innerHTML='<div class="hd"></div>'+S.perf.cat_names.map(c=>'<div class="hd">'+c+'</div>').join('')+S.dcs.map(d=>'<div class="l">'+d.name+'</div>'+d.cat.map(v=>`<div style="background:${col(v)}">${Math.round(v*100)}%</div>`).join('')).join('');
+$('wh').innerHTML='<table><tr><th>Warehouse</th><th>Units</th><th>Days cover</th><th>Trucks out</th></tr>'+S.dcs.map(d=>`<tr><td>${d.name}</td><td>${d.units.toLocaleString()} / ${d.cap.toLocaleString()}</td><td style="color:${d.cover_days<4?'var(--r)':'var(--g)'}">${d.cover_days}</td><td>${d.out}</td></tr>`).join('')+`</table><div class="note">Holding cost so far: ${f$(S.kpi.hold)} (stores $0.02, warehouses $0.01 per unit-day, simulated rates).</div>`;
+$('su').innerHTML=S.sups.map(s=>`<div class="row"><span>${s.name}</span><span>reliability ${Math.round(s.rel*100)}%</span><span>uptime ${s.uptime}%</span><span style="color:${s.down?'var(--r)':'var(--g)'}">${s.down?'OUTAGE':'OK'}</span></div>`).join('')}
+if(cur==3)market();if(cur==4)models()}
+function market(){const sg=$('sg');if(!sg.children.length&&MK.series)Object.keys(MK.series).forEach(k=>{const b=document.createElement('button');b.className='k';b.textContent=k=='ALL'?'All states':k;b.dataset.k=k;b.onclick=()=>{ser=k;draw()};sg.appendChild(b)});
+if(!MK.series){$('mm').textContent='Market forecast not available yet. Restart the server (it builds it on startup) or press Retrain on the AI Models tab.';return}
+[...sg.children].forEach(b=>b.classList.toggle('on',b.dataset.k==ser));const f=MK.series[ser],I=MK.insights;
+line('c8',[{d:f.hist,c:'#8a97c4',n:'Actual'},{d:f.forecast,o:f.hist.length,c:'#22d3ee',n:'Forecast: '+MK.best,hi:f.hi,lo:f.lo}]);
+$('mm').textContent=MK.method+' Data: '+MK.source+'.';
+$('ol').innerHTML=`<div class="row"><span>Trend vs last 28 days</span><b class="big" style="color:${f.trend_pct>=0?'var(--g)':'var(--r)'}">${pc(f.trend_pct)}</b></div><div class="row"><span>Expected 28-day units</span><b>${Math.round(f.total).toLocaleString()}</b></div><div class="row"><span>Peak day</span><b>${f.peak_day} (${Math.round(f.peak).toLocaleString()})</b></div><div class="row"><span>Event-day uplift</span><b>${pc(I.event_uplift)}</b></div><div class="row"><span>SNAP-day uplift</span><b>${pc(I.snap_uplift)}</b></div>`;
+$('mb').innerHTML=tbl(MK.models,['WAPE','MAE','Bias','mean_state_WAPE']);
+const dn=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];bars('c9',dn,I.dow_index,'#a855f7',v=>v.toFixed(2),Math.max(...I.dow_index)*1.1);
+const d=+$('pr').value/100,e=I.elasticity,dd=Math.pow(1+d,e)-1,rv=(1+d)*(1+dd)-1;$('wi0').innerHTML=`Price change: <b>${$('pr').value}%</b>`;
+$('wi').innerHTML=`<div class="row"><span>Estimated demand change</span><b style="color:${dd>=0?'var(--g)':'var(--r)'}">${pc(dd)}</b></div><div class="row"><span>Estimated revenue change</span><b style="color:${rv>=0?'var(--g)':'var(--r)'}">${pc(rv)}</b></div>`;$('en').textContent='Elasticity '+e.toFixed(2)+'. '+I.note}
+function models(){if(M.demand){const D=M.demand,c=D.chart,n=c.hist.length,s=D.sigma;line('c2',[{d:c.hist,c:'#8a97c4',n:'Actual (history)'},{d:c.actual,o:n,c:'#e6ecff',n:'Actual (test)'},{d:c.pred,o:n,c:'#22d3ee',n:'Predicted: '+D.best,hi:c.pred.map(v=>v+1.64*s),lo:c.pred.map(v=>v-1.64*s)}]);
+$('mt').innerHTML=tbl(D.models,['WAPE','MAE','RMSE','R2'])+`<div class="note">Best (auto-selected by WAPE): <b style="color:var(--c)">${D.best}</b><br>Per-series q10–q90 coverage: ${(D.interval_coverage_q10_q90*100).toFixed(0)}% (target 80%)</div>`;
+bars('c3',D.importance.map(i=>i[0]),D.importance.map(i=>Math.max(i[1],0)),'#a855f7');const e=Object.entries(D.next_day_by_store);bars('c4',e.map(x=>x[0]),e.map(x=>x[1]),'#22d3ee',v=>Math.round(v)+' units')}
+if(M.logistics){const L_=M.logistics;$('eta').innerHTML=tbl(L_.eta.models,['MAE_hours','RMSE_hours','R2']);$('dl').innerHTML=tbl(L_.delay.models,['Accuracy','Precision','Recall','F1','ROC_AUC'])+`<div class="note">Delay rate in data: ${(L_.delay.positive_rate*100).toFixed(1)}%</div>`;
+$('info').innerHTML=`<div class="row"><span>Demand data</span><b>${M.demand.source}</b></div><div class="row"><span>Rows / series</span><b>${M.demand.n_rows.toLocaleString()} / ${M.demand.n_series}</b></div><div class="row"><span>Split (chronological)</span><b>train &lt; ${M.demand.split.train_end} · val &lt; ${M.demand.split.val_end} · test to ${M.demand.split.test_end}</b></div><div class="row"><span>Stores</span><b>10 from M5 data + 14 simulated (scaled from M5 average)</b></div><div class="row"><span>Logistics data</span><b>${L_.note}</b></div><div class="row"><span>Trained</span><b>${M.trained_at}</b></div>`}}
+async function retrain(){$('rt').textContent='Training…';$('rt').disabled=true;M=await (await fetch('/api/retrain',{method:'POST'})).json();MK=M.market||MK;$('sg').innerHTML='';$('rt').textContent='Retrain all models';$('rt').disabled=false;draw()}
+fetch('/api/metrics').then(r=>r.json()).then(m=>{M=m;MK=m.market||{};draw()});
+setInterval(()=>{if(!MK.series)fetch('/api/market').then(r=>r.json()).then(m=>{if(m.series){MK=m;draw()}})},5000);
+(function conn(){const w=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws');w.onmessage=e=>upd(JSON.parse(e.data));w.onclose=()=>setTimeout(conn,1500)})();
+addEventListener('resize',draw);
+</script></body></html>
